@@ -1,0 +1,53 @@
+name: Import verified static site
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.repository == 'penghao0405/ge-shui-dui-ge' && github.ref == 'refs/heads/main' && (github.event.created || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import only the original release, without the hosting service's HTML injection
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e index.html
+          mkdir images
+          touch .nojekyll
+          cat > "$RUNNER_TEMP/files.sha256" <<'FILES'
+          e738c3723ee4cb25e97b695977d0be53fab163c555f5241dd193df1f121b2cfc  index.html
+          e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  .nojekyll
+          02fe1d3254d474a65764a5b7e5c27d9c0ca25a3280c2832c3aa8ce287120ab7c  production.zip
+          c8ba943b86ba0f6b560f358ce92b8c2aa5ea9b3142e6007436eededd3d03d855  images/bamboo.webp
+          473e6d3c52bf02d5fd7f683b4c0889239ddff1fbf82d99e6d9161bf504e8e3af  images/bank.webp
+          cfb766ea751e93f974bf70bb375ef6ed146d9bb152d5b72ed0223d81b3618b70  images/blue.webp
+          8eb28dcd1908fb783a2c2eccdb0576ff808be79b7028189362832b9eebc779cf  images/chen.webp
+          58ffcee22ae74375ca090c7622f5fe94bfa8692c014dde0f7ecb4cf5b3c9a8c1  images/finale.webp
+          38569fe6aa74f1445229fb935cb5fec4e927ba55f31c1e2d51c863078c2cf11d  images/gate.webp
+          24f179ab3815f71c55592e9aeded314c37d80213fa02b02addc652ecfc87bf29  images/listen.webp
+          b53842f26aeaf6da86b7cc4550d09e3be2fadf33de75e91c0b984afd55442f9e  images/orchid.webp
+          f3876fd4d7b0d78b3e5400047d473de909b39338c1a755cf9318bf1938ffb716  images/red.webp
+          222b9ac8c754e5688d4eade15f3d920568c916942e63cf532f4d6b1399a66939  images/reed.webp
+          5a70f2aae707e252b99d275068a20b08a45615fdc42ffc116dfeeeb462eba6e4  images/stage.webp
+          d6c9df7abcc44aadf3c68134975d90da4bb63655ac11f96cc0818fa18846bee8  images/trio.webp
+          1165d908c696184a62082c37c84ef329a9299058b104738a30cf97b5456de0fc  cues.csv
+          62eddc6ca5f55d5ee1f0d7b16d3ca25847baa44033ca1a7eb9a2da0921f7f250  dialogue.srt
+          e96eeb65411f03127a4164f18e30e9cca9fb70a1e7a09509bf4a16a8bb442890  prompts.txt
+          FILES
+          base='https://ge-shui-dui-ge.penghao0502.chatgpt.site/'
+          while read -r checksum file; do
+            if [[ "$file" == .nojekyll ]]; then continue; fi
+            path="$file"
+            if [[ "$file" == index.html ]]; then path=''; fi
+            curl --proto '=https' -fsSL --retry 2 --max-time 60 -o "$file" "$base$path"
+          done < "$RUNNER_TEMP/files.sha256"
+          truncate -s 137774 index.html
+          printf '%s' '</body></html>' >> index.html
+          sha256sum -c "$RUNNER_TEMP/files.sha256"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .nojekyll index.html images production.zip dialogue.srt cues.csv prompts.txt
+          git commit -m 'Publish 隔水对歌 with gallery and production assets'
+          git push origin HEAD:main
